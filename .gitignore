@@ -1,0 +1,17 @@
+# Portable build output and local launcher state
+node_modules/
+runtime/
+dist/
+cache/
+.romm-updates/
+.env
+.env.*
+!.env.example
+log.txt
+updater.log
+*.zip
+*.lnk
+
+*.log
+AGENTS.md
+rebuild-zip.ps1

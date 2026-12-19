@@ -1,0 +1,100 @@
+name: Publish Windows launcher assets
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: romm-release-assets-${{ github.event.release.id }}
+  cancel-in-progress: false
+
+jobs:
+  assets:
+    if: github.event.release.draft == false && github.event.release.prerelease == false
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+      RELEASE_ID: ${{ github.event.release.id }}
+
+    steps:
+      - name: Validate release tag
+        shell: pwsh
+        run: |
+          if ($env:RELEASE_TAG -cnotmatch '^v(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$') {
+            throw 'Publish a stable tag in vX.Y.Z format (for example v1.0.1).'
+          }
+
+      - name: Check out the published commit
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Windows x64 Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: '24.24.0'
+          architecture: x64
+          package-manager-cache: false
+
+      - name: Build portable and update ZIPs
+        shell: pwsh
+        run: |
+          npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed.' }
+          node --check server.js
+          if ($LASTEXITCODE -ne 0) { throw 'server.js failed syntax validation.' }
+          node --check index.js
+          if ($LASTEXITCODE -ne 0) { throw 'index.js failed syntax validation.' }
+          $tokens = $null
+          $parseErrors = $null
+          $bootstrap = Join-Path $PWD 'scripts/start-launcher.ps1'
+          [void][Management.Automation.Language.Parser]::ParseFile($bootstrap, [ref]$tokens, [ref]$parseErrors)
+          if ($parseErrors.Count -ne 0) { throw ($parseErrors -join [Environment]::NewLine) }
+          $node = (Get-Command node.exe -CommandType Application).Source
+          $nodeVersion = (& $node --version).Trim()
+          if ($nodeVersion -cne 'v24.24.0') { throw 'Unexpected Node.js version.' }
+          $license = Join-Path $env:RUNNER_TEMP 'RomM-Node-LICENSE.txt'
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/nodejs/node/$nodeVersion/LICENSE" -OutFile $license -TimeoutSec 30
+          $sourceEpoch = git log -1 --format=%ct
+          if ($LASTEXITCODE -ne 0 -or $sourceEpoch -notmatch '^[0-9]+$') { throw 'Could not read the tagged commit timestamp.' }
+          $sourceDate = [DateTimeOffset]::FromUnixTimeSeconds([long]$sourceEpoch)
+          & './scripts/package-release.ps1' -SourceDate $sourceDate -Tag $env:RELEASE_TAG -NodeExecutable $node -NodeLicense $license -OutputDirectory (Join-Path $env:RUNNER_TEMP 'romm-dist')
+
+      - name: Attach release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Check the same release is still public/stable before attaching binaries.
+          $release = gh api "repos/$env:GITHUB_REPOSITORY/releases/$env:RELEASE_ID" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $release.draft -or $release.prerelease -or $release.tag_name -cne $env:RELEASE_TAG) {
+            throw 'The release is missing or was changed while packaging.'
+          }
+          $refs = git ls-remote origin "refs/tags/$env:RELEASE_TAG" "refs/tags/$env:RELEASE_TAG^{}"
+          if ($LASTEXITCODE -ne 0 -or !$refs) { throw 'Could not confirm the published tag.' }
+          $tagCommit = ($refs | Select-Object -Last 1) -split '\s+'
+          if ($tagCommit[0] -cne $env:GITHUB_SHA) { throw 'The tag no longer points to this build.' }
+          $dist = Join-Path $env:RUNNER_TEMP 'romm-dist'
+          foreach ($name in 'RomM-Desktop-Launcher-win-x64.zip', 'app-update.zip') {
+            $file = Join-Path $dist $name
+            $hash = 'sha256:' + (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            $existing = @($release.assets | Where-Object { $_.name -ceq $name })
+            if ($existing.Count) {
+              if ($existing.Count -ne 1 -or $existing[0].state -ne 'uploaded' -or $existing[0].digest -cne $hash) {
+                throw "Asset $name already exists with different or unknown content. Do not overwrite a published build."
+              }
+              Write-Output "Asset $name already matches; skipping."
+              continue
+            }
+            gh release upload $env:RELEASE_TAG $file --repo $env:GITHUB_REPOSITORY
+            if ($LASTEXITCODE -ne 0) { throw "Upload failed: $name" }
+          }
+

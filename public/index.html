@@ -1,0 +1,2145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RomM Desktop Launcher</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #181b24;
+      --panel-hover: #212634;
+      --border: #2a3040;
+      --text: #eef1f8;
+      --muted: #949db5;
+      --accent: #7c5cff;
+      --accent-hover: #9075ff;
+      --green: #22c55e;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      user-select: none;
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 22px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+    .brand span.dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      display: inline-block;
+    }
+    .user-badge {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--bg);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .search-wrap {
+      flex: 1;
+      max-width: 440px;
+      margin-left: auto;
+    }
+    .search-wrap input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+    }
+    .search-wrap input:focus { border-color: var(--accent); }
+    button {
+      background: var(--panel-hover);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+      white-space: nowrap;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+    button.install {
+      background: #1d2433;
+      border-color: #3b4763;
+      color: #c7d2fe;
+    }
+    button.install:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.danger:hover:not(:disabled) { border-color: var(--red); color: #fca5a5; }
+
+    .lang-toggle {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .lang-toggle button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 9px;
+      font-size: 12px;
+      border-radius: 6px;
+    }
+    .lang-toggle button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 22px;
+      border-bottom: 1px solid var(--border);
+      background: #13161f;
+      flex-shrink: 0;
+    }
+    .mode-switch {
+      display: none;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .mode-switch.visible {
+      display: inline-flex;
+    }
+    .mode-switch button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 12px;
+      font-size: 12px;
+      border-radius: 999px;
+    }
+    .mode-switch button.active {
+      background: var(--panel-hover);
+      color: #fff;
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    .platforms {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      flex: 1;
+      padding-bottom: 2px;
+    }
+    .pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 22px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .card:hover {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+    }
+    .card.gp-focused {
+      transform: translateY(-4px);
+      border-color: #a78bfa;
+      box-shadow: 0 0 0 3px rgba(124, 92, 255, 0.55);
+    }
+    .cover {
+      aspect-ratio: 3 / 4;
+      background: #12151e;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .cover .fallback {
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+      padding: 14px;
+      line-height: 1.4;
+    }
+    .badge-cached {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(15, 17, 23, 0.85);
+      color: var(--green);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .card-body {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+    .platform-tag {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+    }
+    .title {
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      flex: 1;
+    }
+    .card-body button { width: 100%; margin-top: 4px; }
+
+    footer {
+      position: relative;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 10px 22px;
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .dl-progress-wrap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+      display: none;
+    }
+    .dl-progress-wrap.visible {
+      display: block;
+    }
+    .dl-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), #a78bfa);
+      transition: width 0.2s ease;
+    }
+    .dl-progress-fill.indeterminate {
+      width: 35%;
+      animation: dl-pulse 1.3s ease-in-out infinite;
+    }
+    @keyframes dl-pulse {
+      0% { transform: translateX(-100%); opacity: 0.7; }
+      50% { opacity: 1; }
+      100% { transform: translateX(320%); opacity: 0.7; }
+    }
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .status-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+    .gp-badge {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #c4b5fd;
+      background: rgba(124, 92, 255, 0.14);
+      border: 1px solid rgba(124, 92, 255, 0.35);
+      padding: 2px 10px;
+      border-radius: 999px;
+    }
+    .gp-badge.connected {
+      display: inline-flex;
+    }
+    .status-dot {
+      flex-shrink: 0;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+    .status-dot.busy { background: #f59e0b; }
+    .status-dot.error { background: var(--red); }
+    #statusText {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #statusText.error-text { color: #fca5a5; }
+    .dismiss-btn {
+      padding: 3px 9px;
+      font-size: 11px;
+      display: none;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 480px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .modal h2 { font-size: 18px; }
+    .modal p { font-size: 13px; color: var(--muted); line-height: 1.45; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .field input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .input-row input {
+      flex: 1;
+      min-width: 0;
+    }
+    .input-row button {
+      flex-shrink: 0;
+    }
+    .modal-error {
+      color: #fca5a5;
+      font-size: 13px;
+      display: none;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    /* Game Detail Modal */
+    .detail-modal {
+      max-width: 820px;
+      width: 92vw;
+      max-height: 88vh;
+      padding: 0;
+      overflow: hidden;
+    }
+    .detail-body {
+      display: grid;
+      grid-template-columns: 230px 1fr;
+      gap: 22px;
+      padding: 22px;
+      overflow-y: auto;
+    }
+    @media (max-width: 680px) {
+      .detail-body { grid-template-columns: 1fr; }
+    }
+    .detail-left {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .detail-cover {
+      aspect-ratio: 3 / 4;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #0b0d12;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .detail-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .detail-cover .fallback {
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+      padding: 14px;
+    }
+    .detail-play-btn {
+      width: 100%;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .detail-gp-hint {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .detail-right {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+    .detail-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .detail-header h2 {
+      font-size: 20px;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+    .detail-close {
+      padding: 4px 10px;
+      font-size: 14px;
+      line-height: 1.2;
+      flex-shrink: 0;
+    }
+    .detail-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .detail-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .detail-badge.platform {
+      color: #c4b5fd;
+      background: rgba(124, 92, 255, 0.14);
+      border-color: rgba(124, 92, 255, 0.35);
+      text-transform: uppercase;
+    }
+    .detail-tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .detail-tab {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .detail-tab.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .detail-tab-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .detail-summary {
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text);
+      white-space: pre-line;
+    }
+    .detail-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .meta-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .meta-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+    }
+    .meta-value {
+      font-size: 13px;
+      color: var(--text);
+      word-break: break-word;
+    }
+    .detail-screenshots {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px;
+    }
+    .detail-shot {
+      aspect-ratio: 16 / 9;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #0b0d12;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.12s;
+    }
+    .detail-shot:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+    .detail-shot img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .detail-artwork-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 10px;
+    }
+    .detail-art {
+      aspect-ratio: 3 / 4;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #0b0d12;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.12s;
+    }
+    .detail-art:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+    .detail-art img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .media-subtabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .media-subtab {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .media-subtab.active {
+      background: rgba(124, 92, 255, 0.22);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .manual-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .manual-frame {
+      width: 100%;
+      height: 410px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #14171f;
+    }
+    .detail-empty {
+      font-size: 13px;
+      color: var(--muted);
+      padding: 16px;
+      text-align: center;
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+    }
+    .lightbox-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      padding: 24px;
+      cursor: zoom-out;
+    }
+    .lightbox-backdrop.open { display: flex; }
+    .lightbox-backdrop img {
+      max-width: 94vw;
+      max-height: 90vh;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="dot"></span> RomM Launcher</div>
+    <div class="user-badge" id="userBadge">Not connected</div>
+    <div class="search-wrap">
+      <input type="text" id="searchInput" placeholder="Search games..." />
+    </div>
+    <div class="lang-toggle" title="Language / Idioma">
+      <button type="button" data-lang="en">EN</button>
+      <button type="button" data-lang="es">ES</button>
+    </div>
+    <button id="refreshBtn">Refresh</button>
+    <button id="settingsBtn">Settings</button>
+    <button class="danger" id="quitBtn">Quit</button>
+  </header>
+
+  <div class="filter-bar">
+    <div class="mode-switch" id="modeSwitch">
+      <button type="button" id="modePlatformsBtn" class="active">Platforms</button>
+      <button type="button" id="modeCollectionsBtn">Collections</button>
+    </div>
+    <div class="platforms" id="platformBar"></div>
+  </div>
+
+  <main>
+    <div class="grid" id="gameGrid"></div>
+  </main>
+
+  <footer>
+    <div class="dl-progress-wrap" id="dlProgressWrap">
+      <div class="dl-progress-fill" id="dlProgressFill"></div>
+    </div>
+    <div class="status-left">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">Ready</span>
+      <button class="dismiss-btn" id="dismissErrorBtn">Dismiss</button>
+      <button class="dismiss-btn" id="resetBusyBtn">Reset</button>
+    </div>
+    <div class="status-right">
+      <span class="gp-badge" id="gpBadge">XInput · D-Pad: Move · A: Play · LB/RB: Filter</span>
+      <div id="countText">0 games</div>
+    </div>
+  </footer>
+
+  <div class="modal-backdrop" id="setupModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="setupTitle">RomM Launcher Setup</h2>
+        <div class="lang-toggle" title="Language / Idioma">
+          <button type="button" data-lang="en">EN</button>
+          <button type="button" data-lang="es">ES</button>
+        </div>
+      </div>
+      <p id="setupDesc">Enter your RomM server details, your personal Client API Token, and the path to <b>retroarch.exe</b> on this PC.</p>
+      <div class="field">
+        <label id="lblUrl">RomM Server URL</label>
+        <input type="text" id="cfgUrl" placeholder="https://empu-romm.duckdns.org" />
+      </div>
+      <div class="field">
+        <label id="lblToken">Client API Token (from RomM User Settings)</label>
+        <input type="password" id="cfgToken" placeholder="rmm_xxxxxxxxxxxxxxxxxxxxxxxx" />
+      </div>
+      <div class="field">
+        <label id="lblRaPath">RetroArch Executable Path</label>
+        <div class="input-row">
+          <input type="text" id="cfgRaPath" placeholder="C:\RetroArch-Win64\retroarch.exe" />
+          <button type="button" id="browseRaBtn">Browse...</button>
+        </div>
+      </div>
+      <div class="field">
+        <label id="lblCache">Local ROM Cache Folder</label>
+        <input type="text" id="cfgCache" placeholder="./cache" />
+      </div>
+      <div class="modal-error" id="modalError"></div>
+      <div class="modal-actions">
+        <button id="cancelSetupBtn">Cancel</button>
+        <button class="primary" id="saveSetupBtn">Save & Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="detailModal">
+    <div class="modal detail-modal">
+      <div class="detail-body">
+        <div class="detail-left">
+          <div class="detail-cover" id="detailCover"></div>
+          <button class="primary detail-play-btn" id="detailPlayBtn">Play</button>
+          <div class="detail-gp-hint" id="detailGpHint">A: Play · B: Close · LB/RB: Switch Tab</div>
+        </div>
+        <div class="detail-right">
+          <div class="detail-header">
+            <h2 id="detailTitle"></h2>
+            <button type="button" class="detail-close" id="detailCloseBtn" aria-label="Close">✕</button>
+          </div>
+          <div class="detail-badges" id="detailBadges"></div>
+          <div class="detail-tabs">
+            <button type="button" class="detail-tab active" id="detailTabOverview">Overview</button>
+            <button type="button" class="detail-tab" id="detailTabMedia">Media</button>
+          </div>
+          <div class="detail-tab-panel" id="detailPanelOverview"></div>
+          <div class="detail-tab-panel" id="detailPanelMedia" style="display: none;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="lightbox-backdrop" id="lightboxModal">
+    <img id="lightboxImg" src="" alt="" />
+  </div>
+
+  <script>
+    const I18N = {
+      en: {
+        notConnected: 'Not connected',
+        userPrefix: 'User',
+        searchPlaceholder: 'Search games...',
+        refresh: 'Refresh',
+        settings: 'Settings',
+        quit: 'Quit',
+        platformsTab: 'Platforms',
+        collectionsTab: 'Collections',
+        all: 'All',
+        cached: 'Cached',
+        play: 'Play',
+        noCore: 'No Core',
+        installCore: 'Install Core',
+        noCoreTitle: (slug) => `No core mapped for ${slug}`,
+        installCoreTitle: (core) => `Download and install ${core} from Libretro Buildbot`,
+        launchWithCore: (core) => `Launch with ${core}`,
+        ready: 'Ready',
+        dismiss: 'Dismiss',
+        reset: 'Reset',
+        gpHint: 'XInput · D-Pad: Move · A: Details · LB/RB: Filter',
+        detailGpHint: 'A: Play · B: Close · LB/RB: Switch Tab',
+        detailMediaGpHint: 'A: Play · B: Close · LB/RB: Tab · LT/RT: Media',
+        overviewTab: 'Overview',
+        mediaTab: 'Media',
+        screenshotsTab: 'Screenshots',
+        artworkTab: 'Artwork',
+        manualTab: 'Manual',
+        openManual: 'Open Manual',
+        loadingDetails: 'Loading game details...',
+        noSummary: 'No description available.',
+        noMedia: 'No screenshots or media available.',
+        noScreenshots: 'No screenshots available.',
+        noArtwork: 'No artwork available.',
+        noManual: 'No manual available.',
+        releaseDate: 'Release Date',
+        players: 'Players',
+        genres: 'Genres',
+        developers: 'Developers',
+        publishers: 'Publishers',
+        ageRatings: 'Age Rating',
+        unknown: 'Unknown',
+        gameCount: (n) => `${n} ${n === 1 ? 'game' : 'games'}`,
+        loadingLibrary: 'Loading library from RomM...',
+        startingGame: (name) => `Starting ${name}...`,
+        downloading: 'Downloading...',
+        extractingFiles: 'Extracting game files...',
+        installingCore: (core) => `Downloading ${core} from Libretro...`,
+        setupTitle: 'RomM Launcher Setup',
+        setupDesc: 'Enter your RomM server details, your personal Client API Token, and the path to <b>retroarch.exe</b> on this PC.',
+        lblUrl: 'RomM Server URL',
+        lblToken: 'Client API Token (from RomM User Settings)',
+        keepTokenPlaceholder: '(Keep existing token or paste a new one)',
+        lblRaPath: 'RetroArch Executable Path',
+        browse: 'Browse...',
+        browsing: 'Browsing...',
+        browseFailed: 'Could not open file browser.',
+        lblCache: 'Local ROM Cache Folder',
+        cancel: 'Cancel',
+        saveConnect: 'Save & Connect',
+        connecting: 'Connecting...',
+      },
+      es: {
+        notConnected: 'Sin conexión',
+        userPrefix: 'Usuario',
+        searchPlaceholder: 'Buscar juegos...',
+        refresh: 'Actualizar',
+        settings: 'Ajustes',
+        quit: 'Salir',
+        platformsTab: 'Plataformas',
+        collectionsTab: 'Colecciones',
+        all: 'Todos',
+        cached: 'En caché',
+        play: 'Jugar',
+        noCore: 'Sin núcleo',
+        installCore: 'Instalar núcleo',
+        noCoreTitle: (slug) => `No hay un núcleo asignado para ${slug}`,
+        installCoreTitle: (core) => `Descargar e instalar ${core} desde Libretro Buildbot`,
+        launchWithCore: (core) => `Iniciar con ${core}`,
+        ready: 'Listo',
+        dismiss: 'Cerrar',
+        reset: 'Restablecer',
+        gpHint: 'XInput · Cruceta: Mover · A: Detalles · LB/RB: Filtro',
+        detailGpHint: 'A: Jugar · B: Cerrar · LB/RB: Cambiar pestaña',
+        detailMediaGpHint: 'A: Jugar · B: Cerrar · LB/RB: Pestaña · LT/RT: Multimedia',
+        overviewTab: 'Resumen',
+        mediaTab: 'Multimedia',
+        screenshotsTab: 'Capturas',
+        artworkTab: 'Arte',
+        manualTab: 'Manual',
+        openManual: 'Abrir manual',
+        loadingDetails: 'Cargando detalles del juego...',
+        noSummary: 'No hay descripción disponible.',
+        noMedia: 'No hay capturas ni multimedia disponible.',
+        noScreenshots: 'No hay capturas disponibles.',
+        noArtwork: 'No hay arte disponible.',
+        noManual: 'No hay manual disponible.',
+        releaseDate: 'Fecha de lanzamiento',
+        players: 'Jugadores',
+        genres: 'Géneros',
+        developers: 'Desarrolladores',
+        publishers: 'Editores',
+        ageRatings: 'Clasificación',
+        unknown: 'Desconocido',
+        gameCount: (n) => `${n} ${n === 1 ? 'juego' : 'juegos'}`,
+        loadingLibrary: 'Cargando biblioteca desde RomM...',
+        startingGame: (name) => `Iniciando ${name}...`,
+        downloading: 'Descargando...',
+        extractingFiles: 'Extrayendo archivos del juego...',
+        installingCore: (core) => `Descargando ${core} desde Libretro...`,
+        setupTitle: 'Configuración de RomM Launcher',
+        setupDesc: 'Ingresa los datos de tu servidor RomM, tu token personal de API y la ruta a <b>retroarch.exe</b> en este PC.',
+        lblUrl: 'URL del servidor RomM',
+        lblToken: 'Token API de cliente (desde Ajustes de usuario en RomM)',
+        keepTokenPlaceholder: '(Mantener token actual o pegar uno nuevo)',
+        lblRaPath: 'Ruta del ejecutable de RetroArch',
+        browse: 'Examinar...',
+        browsing: 'Examinando...',
+        browseFailed: 'No se pudo abrir el selector de archivos.',
+        lblCache: 'Carpeta local de caché de ROMs',
+        cancel: 'Cancelar',
+        saveConnect: 'Guardar y conectar',
+        connecting: 'Conectando...',
+      },
+    };
+
+    let currentLang = localStorage.getItem('romm_launcher_lang') === 'es' ? 'es' : 'en';
+    let currentUsername = '';
+    let hasExistingToken = false;
+    let isSavingConfig = false;
+    let isBrowsingRa = false;
+    let lastStatus = { state: 'idle', rawMessage: 'Ready' };
+
+    let allRoms = [];
+    let allPlatforms = [];
+    let allCollections = [];
+    let filterMode = 'platforms'; // 'platforms' | 'collections'
+    let selectedPlatform = 'all';
+    let selectedCollectionId = '';
+    let currentFilteredRoms = [];
+    let focusedIndex = 0;
+    let gamepadHighlightActive = false;
+    let isBusy = false;
+    let shutdownSent = false;
+
+    const gameGrid = document.getElementById('gameGrid');
+    const platformBar = document.getElementById('platformBar');
+    const modeSwitch = document.getElementById('modeSwitch');
+    const modePlatformsBtn = document.getElementById('modePlatformsBtn');
+    const modeCollectionsBtn = document.getElementById('modeCollectionsBtn');
+    const searchInput = document.getElementById('searchInput');
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const dismissErrorBtn = document.getElementById('dismissErrorBtn');
+    const resetBusyBtn = document.getElementById('resetBusyBtn');
+    const dlProgressWrap = document.getElementById('dlProgressWrap');
+    const dlProgressFill = document.getElementById('dlProgressFill');
+    let dlPollTimer = null;
+    let dlProgressActive = false;
+    let dlWasSeenActive = false;
+    const gpBadge = document.getElementById('gpBadge');
+    const countText = document.getElementById('countText');
+    const userBadge = document.getElementById('userBadge');
+    const setupModal = document.getElementById('setupModal');
+    const modalError = document.getElementById('modalError');
+    const detailModal = document.getElementById('detailModal');
+    const lightboxModal = document.getElementById('lightboxModal');
+    let activeDetailRom = null;
+    let activeDetailData = null;
+    let activeDetailTab = 'overview';
+    let activeMediaSubTab = 'screenshots';
+    let detailReturnFocusIdx = 0;
+
+    function t(key, ...args) {
+      const val = I18N[currentLang][key];
+      return typeof val === 'function' ? val(...args) : val;
+    }
+
+    function translateDynamicMessage(msg) {
+      if (!msg || msg === 'Ready') return t('ready');
+      if (currentLang === 'en') return msg;
+
+      let m;
+      if (msg === 'Fetching game details...') return 'Obteniendo detalles del juego...';
+      if (msg === 'Syncing save data to RomM...') return 'Sincronizando partida con RomM...';
+      if (msg === 'Downloading core metadata (.info)...') return 'Descargando metadatos del núcleo (.info)...';
+      if (msg === 'A game session is already running.') return 'Ya hay una sesión de juego en ejecución.';
+      if (msg === 'Another task is already running.') return 'Ya hay otra tarea en ejecución.';
+      if (msg === 'RomM URL or API Token is not configured yet.') {
+        return 'La URL de RomM o el token de API aún no están configurados.';
+      }
+      if ((m = msg.match(/^Downloading (.+) from Libretro\.\.\.$/))) {
+        return `Descargando ${m[1]} desde Libretro...`;
+      }
+      if ((m = msg.match(/^Downloading (.+)\.\.\.$/))) return `Descargando ${m[1]}...`;
+      if ((m = msg.match(/^Checking cloud saves for (.+)\.\.\.$/))) {
+        return `Comprobando partidas en la nube para ${m[1]}...`;
+      }
+      if ((m = msg.match(/^Playing (.+) in RetroArch\.\.\.$/))) {
+        return `Jugando ${m[1]} en RetroArch...`;
+      }
+      if ((m = msg.match(/^Missing RetroArch core: (.+) \(click Install Core on the game card\)$/))) {
+        return `Falta el núcleo de RetroArch: ${m[1]} (haz clic en Instalar núcleo en la tarjeta)`;
+      }
+      if ((m = msg.match(/^No core mapped for platform "(.+)"\.$/))) {
+        return `No hay un núcleo asignado para la plataforma "${m[1]}".`;
+      }
+      return msg;
+    }
+
+    function normalize(str) {
+      return (str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    }
+
+    function updateUserBadge() {
+      userBadge.textContent = currentUsername
+        ? `${t('userPrefix')}: ${currentUsername}`
+        : t('notConnected');
+    }
+
+    function setStatusBar(state, rawMessage) {
+      lastStatus = { state, rawMessage };
+      statusDot.className = 'status-dot' + (state === 'idle' ? '' : ` ${state}`);
+      statusText.className = state === 'error' ? 'error-text' : '';
+      statusText.textContent = translateDynamicMessage(rawMessage);
+      dismissErrorBtn.style.display = state === 'error' ? 'inline-block' : 'none';
+      resetBusyBtn.style.display = state === 'busy' ? 'inline-block' : 'none';
+    }
+
+    function applyLanguage(lang) {
+      currentLang = lang === 'es' ? 'es' : 'en';
+      localStorage.setItem('romm_launcher_lang', currentLang);
+      document.documentElement.lang = currentLang;
+
+      document.querySelectorAll('.lang-toggle button').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.lang === currentLang);
+      });
+
+      updateUserBadge();
+      searchInput.placeholder = t('searchPlaceholder');
+      document.getElementById('refreshBtn').textContent = t('refresh');
+      document.getElementById('settingsBtn').textContent = t('settings');
+      document.getElementById('quitBtn').textContent = t('quit');
+      modePlatformsBtn.textContent = t('platformsTab');
+      modeCollectionsBtn.textContent = t('collectionsTab');
+      gpBadge.textContent = t('gpHint');
+      dismissErrorBtn.textContent = t('dismiss');
+      resetBusyBtn.textContent = t('reset');
+
+      document.getElementById('setupTitle').textContent = t('setupTitle');
+      document.getElementById('setupDesc').innerHTML = t('setupDesc');
+      document.getElementById('lblUrl').textContent = t('lblUrl');
+      document.getElementById('lblToken').textContent = t('lblToken');
+      document.getElementById('cfgToken').placeholder = hasExistingToken
+        ? t('keepTokenPlaceholder')
+        : 'rmm_xxxxxxxxxxxxxxxxxxxxxxxx';
+      document.getElementById('lblRaPath').textContent = t('lblRaPath');
+      document.getElementById('browseRaBtn').textContent = isBrowsingRa
+        ? t('browsing')
+        : t('browse');
+      document.getElementById('lblCache').textContent = t('lblCache');
+      document.getElementById('cancelSetupBtn').textContent = t('cancel');
+      document.getElementById('saveSetupBtn').textContent = isSavingConfig
+        ? t('connecting')
+        : t('saveConnect');
+
+      document.getElementById('detailTabOverview').textContent = t('overviewTab');
+      document.getElementById('detailTabMedia').textContent = t('mediaTab');
+      document.getElementById('detailGpHint').textContent =
+        activeDetailTab === 'media' ? t('detailMediaGpHint') : t('detailGpHint');
+      if (detailModal.classList.contains('open')) {
+        renderDetailContent();
+      }
+
+      setStatusBar(lastStatus.state, lastStatus.rawMessage);
+      renderFilterPills();
+      renderGames(false);
+    }
+
+    document.querySelectorAll('.lang-toggle button').forEach((btn) => {
+      btn.onclick = () => applyLanguage(btn.dataset.lang);
+    });
+
+    function setFilterMode(mode) {
+      if (mode === 'collections' && allCollections.length === 0) return;
+      filterMode = mode;
+      modePlatformsBtn.classList.toggle('active', filterMode === 'platforms');
+      modeCollectionsBtn.classList.toggle('active', filterMode === 'collections');
+
+      if (filterMode === 'collections') {
+        if (!selectedCollectionId || !allCollections.some((c) => c.id === selectedCollectionId)) {
+          selectedCollectionId = allCollections[0].id;
+        }
+      }
+
+      renderFilterPills();
+      renderGames(true);
+    }
+
+    modePlatformsBtn.onclick = () => setFilterMode('platforms');
+    modeCollectionsBtn.onclick = () => setFilterMode('collections');
+
+    function getActivePills() {
+      if (filterMode === 'collections') {
+        const romIdSet = new Set(allRoms.map((r) => r.id));
+        return allCollections.map((c) => {
+          const validCount = (c.rom_ids || []).filter((id) => romIdSet.has(id)).length;
+          return {
+            id: c.id,
+            name: `${c.name} (${validCount})`,
+          };
+        });
+      }
+
+      const counts = {};
+      allRoms.forEach((r) => {
+        counts[r.platform_slug] = (counts[r.platform_slug] || 0) + 1;
+      });
+
+      return [
+        { id: 'all', name: `${t('all')} (${allRoms.length})` },
+        ...allPlatforms
+          .filter((p) => counts[p.slug])
+          .map((p) => ({ id: p.slug, name: `${p.name} (${counts[p.slug]})` })),
+      ];
+    }
+
+    function renderFilterPills() {
+      modeSwitch.classList.toggle('visible', allCollections.length > 0);
+      modePlatformsBtn.classList.toggle('active', filterMode === 'platforms');
+      modeCollectionsBtn.classList.toggle('active', filterMode === 'collections');
+
+      const pills = getActivePills();
+      const activeId =
+        filterMode === 'collections' ? selectedCollectionId : selectedPlatform;
+
+      platformBar.innerHTML = '';
+      pills.forEach((p) => {
+        const el = document.createElement('div');
+        el.className = 'pill' + (activeId === p.id ? ' active' : '');
+        el.textContent = p.name;
+        el.onclick = () => {
+          if (filterMode === 'collections') {
+            selectedCollectionId = p.id;
+          } else {
+            selectedPlatform = p.id;
+          }
+          renderFilterPills();
+          renderGames(true);
+          el.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+        };
+        platformBar.appendChild(el);
+      });
+    }
+
+    function updateCardFocusVisual(scrollIntoView = false) {
+      const cards = gameGrid.querySelectorAll('.card');
+      cards.forEach((c, idx) => {
+        c.classList.toggle('gp-focused', gamepadHighlightActive && idx === focusedIndex);
+      });
+      if (gamepadHighlightActive && scrollIntoView && cards[focusedIndex]) {
+        cards[focusedIndex].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+
+    function renderGames(resetFocus = false) {
+      const query = normalize(searchInput.value);
+      let collectionRomSet = null;
+
+      if (filterMode === 'collections' && selectedCollectionId) {
+        const col = allCollections.find((c) => c.id === selectedCollectionId);
+        collectionRomSet = new Set(col?.rom_ids || []);
+      }
+
+      const filtered = allRoms.filter((r) => {
+        if (filterMode === 'collections') {
+          if (collectionRomSet && !collectionRomSet.has(r.id)) return false;
+        } else if (selectedPlatform !== 'all' && r.platform_slug !== selectedPlatform) {
+          return false;
+        }
+        if (query && !normalize(r.name).includes(query) && !normalize(r.fs_name).includes(query)) {
+          return false;
+        }
+        return true;
+      });
+
+      currentFilteredRoms = filtered;
+      if (resetFocus || focusedIndex >= filtered.length) {
+        focusedIndex = 0;
+      }
+
+      countText.textContent = t('gameCount', filtered.length);
+      gameGrid.innerHTML = '';
+
+      filtered.forEach((rom, idx) => {
+        const card = document.createElement('div');
+        card.className =
+          'card' + (gamepadHighlightActive && idx === focusedIndex ? ' gp-focused' : '');
+
+        const coverSrc = rom.cover
+          ? `/api/cover?url=${encodeURIComponent(rom.cover)}${
+              rom.coverFallback
+                ? `&fallback=${encodeURIComponent(rom.coverFallback)}`
+                : ''
+            }`
+          : '';
+
+        let btnLabel = t('play');
+        let btnTitle = '';
+        let btnClass = 'primary';
+        let canAction = false;
+
+        if (!rom.core) {
+          btnLabel = t('noCore');
+          btnTitle = t('noCoreTitle', rom.platform_slug);
+        } else if (!rom.coreInstalled) {
+          btnLabel = t('installCore');
+          btnTitle = t('installCoreTitle', rom.core);
+          btnClass = 'install';
+          canAction = true;
+        } else {
+          btnTitle = t('launchWithCore', rom.core);
+          canAction = true;
+        }
+
+        // Catalog values are plain text, never part of the HTML template.
+        card.innerHTML = `
+          <div class="cover"></div>
+          <div class="card-body">
+            <div class="platform-tag"></div>
+            <div class="title"></div>
+            <button></button>
+          </div>
+        `;
+
+        const coverEl = card.querySelector('.cover');
+        if (coverSrc) {
+          const img = document.createElement('img');
+          img.loading = 'lazy';
+          img.alt = '';
+          img.setAttribute('src', coverSrc);
+          coverEl.appendChild(img);
+        } else {
+          const fallback = document.createElement('div');
+          fallback.className = 'fallback';
+          coverEl.appendChild(fallback);
+        }
+        if (rom.cached) {
+          const badge = document.createElement('span');
+          badge.className = 'badge-cached';
+          badge.textContent = t('cached');
+          coverEl.appendChild(badge);
+        }
+        card.querySelector('.platform-tag').textContent = rom.platform_slug ?? '';
+        const title = card.querySelector('.title');
+        title.textContent = rom.name ?? '';
+        title.title = rom.name ?? '';
+        const btn = card.querySelector('button');
+        btn.className = btnClass;
+        btn.title = btnTitle;
+        btn.disabled = !canAction || isBusy;
+        btn.textContent = btnLabel;
+
+        card.addEventListener('mouseenter', () => {
+          focusedIndex = idx;
+          if (gamepadHighlightActive) {
+            gamepadHighlightActive = false;
+            updateCardFocusVisual(false);
+          }
+        });
+
+        const fallbackEl = card.querySelector('.fallback');
+        if (fallbackEl) fallbackEl.textContent = rom.name;
+
+        const imgEl = card.querySelector('img');
+        if (imgEl) {
+          imgEl.onerror = () => {
+            const fb = document.createElement('div');
+            fb.className = 'fallback';
+            fb.textContent = rom.name;
+            imgEl.replaceWith(fb);
+          };
+        }
+
+        if (canAction) {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            playOrInstallRom(rom);
+          };
+        }
+        card.onclick = () => {
+          focusedIndex = idx;
+          openDetailModal(rom, idx);
+        };
+        gameGrid.appendChild(card);
+      });
+    }
+
+    function openLightbox(src) {
+      document.getElementById('lightboxImg').src = src;
+      lightboxModal.classList.add('open');
+    }
+
+    function closeLightbox() {
+      lightboxModal.classList.remove('open');
+      document.getElementById('lightboxImg').src = '';
+    }
+
+    function setDetailTab(tab) {
+      activeDetailTab = tab === 'media' ? 'media' : 'overview';
+      document
+        .getElementById('detailTabOverview')
+        .classList.toggle('active', activeDetailTab === 'overview');
+      document
+        .getElementById('detailTabMedia')
+        .classList.toggle('active', activeDetailTab === 'media');
+      document.getElementById('detailPanelOverview').style.display =
+        activeDetailTab === 'overview' ? 'flex' : 'none';
+      document.getElementById('detailPanelMedia').style.display =
+        activeDetailTab === 'media' ? 'flex' : 'none';
+      document.getElementById('detailGpHint').textContent =
+        activeDetailTab === 'media' ? t('detailMediaGpHint') : t('detailGpHint');
+    }
+
+    function setMediaSubTab(subTab) {
+      const valid = ['screenshots', 'artwork', 'manual'];
+      activeMediaSubTab = valid.includes(subTab) ? subTab : 'screenshots';
+      renderMediaPanel();
+    }
+
+    function cycleMediaSubTab(step) {
+      const order = ['screenshots', 'artwork', 'manual'];
+      const idx = order.indexOf(activeMediaSubTab);
+      const next = (idx + step + order.length) % order.length;
+      setMediaSubTab(order[next]);
+    }
+
+    function renderMediaImageGrid(container, urls, gridClass, itemClass, emptyText) {
+      if (!urls || urls.length === 0) {
+        const emptyEl = document.createElement('div');
+        emptyEl.className = 'detail-empty';
+        emptyEl.textContent = emptyText;
+        container.appendChild(emptyEl);
+        return;
+      }
+      const grid = document.createElement('div');
+      grid.className = gridClass;
+      urls.forEach((src) => {
+        const item = document.createElement('div');
+        item.className = itemClass;
+        const img = document.createElement('img');
+        img.src = src;
+        img.loading = 'lazy';
+        img.alt = '';
+        img.onerror = () => item.remove();
+        item.onclick = () => openLightbox(src);
+        item.appendChild(img);
+        grid.appendChild(item);
+      });
+      container.appendChild(grid);
+    }
+
+    function renderMediaPanel() {
+      const mediaEl = document.getElementById('detailPanelMedia');
+      mediaEl.innerHTML = '';
+      const data = activeDetailData;
+
+      if (!data) {
+        const loadingEl = document.createElement('div');
+        loadingEl.className = 'detail-empty';
+        loadingEl.textContent = t('loadingDetails');
+        mediaEl.appendChild(loadingEl);
+        return;
+      }
+
+      const shots = Array.isArray(data.screenshots) ? data.screenshots : [];
+      const art = Array.isArray(data.artwork) ? data.artwork : [];
+      const manuals = Array.isArray(data.manuals) ? data.manuals : [];
+
+      const subTabsBar = document.createElement('div');
+      subTabsBar.className = 'media-subtabs';
+      const subTabs = [
+        ['screenshots', `${t('screenshotsTab')}${shots.length ? ` (${shots.length})` : ''}`],
+        ['artwork', `${t('artworkTab')}${art.length ? ` (${art.length})` : ''}`],
+        ['manual', `${t('manualTab')}${manuals.length ? ` (${manuals.length})` : ''}`],
+      ];
+      subTabs.forEach(([key, label]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'media-subtab' + (activeMediaSubTab === key ? ' active' : '');
+        btn.textContent = label;
+        btn.onclick = () => setMediaSubTab(key);
+        subTabsBar.appendChild(btn);
+      });
+      mediaEl.appendChild(subTabsBar);
+
+      if (activeMediaSubTab === 'screenshots') {
+        renderMediaImageGrid(
+          mediaEl,
+          shots,
+          'detail-screenshots',
+          'detail-shot',
+          t('noScreenshots')
+        );
+      } else if (activeMediaSubTab === 'artwork') {
+        renderMediaImageGrid(
+          mediaEl,
+          art,
+          'detail-artwork-grid',
+          'detail-art',
+          t('noArtwork')
+        );
+      } else if (activeMediaSubTab === 'manual') {
+        if (manuals.length === 0) {
+          const emptyEl = document.createElement('div');
+          emptyEl.className = 'detail-empty';
+          emptyEl.textContent = t('noManual');
+          mediaEl.appendChild(emptyEl);
+          return;
+        }
+        const manualUrl = manuals[0];
+        const toolbar = document.createElement('div');
+        toolbar.className = 'manual-toolbar';
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.textContent = t('openManual');
+        openBtn.onclick = () => window.open(manualUrl, '_blank', 'noopener');
+        toolbar.appendChild(openBtn);
+        mediaEl.appendChild(toolbar);
+
+        const iframe = document.createElement('iframe');
+        iframe.className = 'manual-frame';
+        iframe.src = manualUrl;
+        iframe.title = t('manualTab');
+        mediaEl.appendChild(iframe);
+      }
+    }
+
+    function renderDetailContent() {
+      if (!activeDetailRom) return;
+      const rom = activeDetailRom;
+      const data = activeDetailData;
+
+      document.getElementById('detailTitle').textContent =
+        (data && data.title) || rom.name || '';
+
+      // Badges: platform, release date, age ratings
+      const badgesEl = document.getElementById('detailBadges');
+      badgesEl.innerHTML = '';
+      const platBadge = document.createElement('span');
+      platBadge.className = 'detail-badge platform';
+      platBadge.textContent = (data && data.platform) || rom.platform_name || rom.platform_slug;
+      badgesEl.appendChild(platBadge);
+
+      if (data && data.releaseDate) {
+        const relBadge = document.createElement('span');
+        relBadge.className = 'detail-badge';
+        relBadge.textContent = `${t('releaseDate')}: ${data.releaseDate}`;
+        badgesEl.appendChild(relBadge);
+      }
+
+      if (data && Array.isArray(data.ageRatings)) {
+        data.ageRatings.forEach((rating) => {
+          const b = document.createElement('span');
+          b.className = 'detail-badge';
+          b.textContent = rating;
+          badgesEl.appendChild(b);
+        });
+      }
+
+      // Play / Install button
+      const playBtn = document.getElementById('detailPlayBtn');
+      if (!rom.core) {
+        playBtn.textContent = t('noCore');
+        playBtn.className = 'detail-play-btn';
+        playBtn.disabled = true;
+      } else if (!rom.coreInstalled) {
+        playBtn.textContent = t('installCore');
+        playBtn.className = 'install detail-play-btn';
+        playBtn.disabled = isBusy;
+      } else {
+        playBtn.textContent = t('play');
+        playBtn.className = 'primary detail-play-btn';
+        playBtn.disabled = isBusy;
+      }
+
+      // Overview tab
+      const overviewEl = document.getElementById('detailPanelOverview');
+      overviewEl.innerHTML = '';
+      if (!data) {
+        const loadingEl = document.createElement('div');
+        loadingEl.className = 'detail-empty';
+        loadingEl.textContent = t('loadingDetails');
+        overviewEl.appendChild(loadingEl);
+      } else {
+        const summaryEl = document.createElement('div');
+        summaryEl.className = 'detail-summary';
+        summaryEl.textContent = data.summary || t('noSummary');
+        overviewEl.appendChild(summaryEl);
+
+        const metaGrid = document.createElement('div');
+        metaGrid.className = 'detail-meta-grid';
+        const metaFields = [
+          [t('players'), data.players || t('unknown')],
+          [t('genres'), data.genres?.length ? data.genres.join(', ') : t('unknown')],
+          [t('developers'), data.developers?.length ? data.developers.join(', ') : t('unknown')],
+          [t('publishers'), data.publishers?.length ? data.publishers.join(', ') : t('unknown')],
+        ];
+        metaFields.forEach(([label, val]) => {
+          const item = document.createElement('div');
+          item.className = 'meta-item';
+          const lbl = document.createElement('div');
+          lbl.className = 'meta-label';
+          lbl.textContent = label;
+          const v = document.createElement('div');
+          v.className = 'meta-value';
+          v.textContent = val;
+          item.appendChild(lbl);
+          item.appendChild(v);
+          metaGrid.appendChild(item);
+        });
+        overviewEl.appendChild(metaGrid);
+      }
+
+      // Media tab
+      renderMediaPanel();
+    }
+
+    async function openDetailModal(rom, idx) {
+      activeDetailRom = rom;
+      activeDetailData = null;
+      activeMediaSubTab = 'screenshots';
+      detailReturnFocusIdx = typeof idx === 'number' ? idx : focusedIndex;
+      setDetailTab('overview');
+
+      const coverEl = document.getElementById('detailCover');
+      coverEl.innerHTML = '';
+      const coverSrc = rom.cover
+        ? `/api/cover?url=${encodeURIComponent(rom.cover)}${
+            rom.coverFallback ? `&fallback=${encodeURIComponent(rom.coverFallback)}` : ''
+          }`
+        : '';
+      if (coverSrc) {
+        const img = document.createElement('img');
+        img.src = coverSrc;
+        img.alt = '';
+        img.onerror = () => {
+          const fb = document.createElement('div');
+          fb.className = 'fallback';
+          fb.textContent = rom.name;
+          img.replaceWith(fb);
+        };
+        coverEl.appendChild(img);
+      } else {
+        const fb = document.createElement('div');
+        fb.className = 'fallback';
+        fb.textContent = rom.name;
+        coverEl.appendChild(fb);
+      }
+
+      renderDetailContent();
+      detailModal.classList.add('open');
+
+      try {
+        const res = await fetch(`/api/rom/${encodeURIComponent(rom.id)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const details = await res.json();
+        if (activeDetailRom && activeDetailRom.id === rom.id) {
+          activeDetailData = details;
+          renderDetailContent();
+        }
+      } catch {
+        if (activeDetailRom && activeDetailRom.id === rom.id) {
+          activeDetailData = {
+            title: rom.name,
+            platform: rom.platform_name || rom.platform_slug,
+            summary: '',
+            screenshots: [],
+          };
+          renderDetailContent();
+        }
+      }
+    }
+
+    function closeDetailModal(restoreGamepadFocus = false) {
+      closeLightbox();
+      detailModal.classList.remove('open');
+      activeDetailRom = null;
+      activeDetailData = null;
+      if (restoreGamepadFocus && currentFilteredRoms.length > 0) {
+        focusedIndex = Math.max(
+          0,
+          Math.min(currentFilteredRoms.length - 1, detailReturnFocusIdx)
+        );
+        gamepadHighlightActive = true;
+        updateCardFocusVisual(true);
+      }
+    }
+
+    document.getElementById('detailTabOverview').onclick = () => setDetailTab('overview');
+    document.getElementById('detailTabMedia').onclick = () => setDetailTab('media');
+    document.getElementById('detailCloseBtn').onclick = () => closeDetailModal(false);
+    document.getElementById('detailPlayBtn').onclick = () => {
+      if (!activeDetailRom || !activeDetailRom.core || isBusy) return;
+      const rom = activeDetailRom;
+      closeDetailModal(false);
+      playOrInstallRom(rom);
+    };
+    detailModal.addEventListener('click', (e) => {
+      if (e.target === detailModal) closeDetailModal(false);
+    });
+    lightboxModal.addEventListener('click', () => closeLightbox());
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (lightboxModal.classList.contains('open')) {
+          closeLightbox();
+        } else if (detailModal.classList.contains('open')) {
+          closeDetailModal(false);
+        }
+      }
+    });
+
+    function playOrInstallRom(rom) {
+      if (!rom || !rom.core || isBusy) return;
+      if (rom.coreInstalled) {
+        playGame(rom);
+      } else {
+        installCore(rom.core);
+      }
+    }
+
+    async function installCore(coreName) {
+      if (isBusy) return;
+      isBusy = true;
+      setStatusBar('busy', t('installingCore', coreName));
+      renderGames(false);
+
+      try {
+        const res = await fetch('/api/install-core', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ core: coreName }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+      } catch (err) {
+        isBusy = false;
+        setStatusBar('error', err.message || 'Failed to install core');
+        renderGames(false);
+      }
+    }
+
+    function formatBytes(bytes) {
+      if (!Number.isFinite(bytes) || bytes < 0) return '0 MB';
+      const mb = bytes / (1024 * 1024);
+      if (mb >= 1024) return `${(mb / 1024).toFixed(2)} GB`;
+      if (mb >= 10) return `${Math.round(mb)} MB`;
+      return `${mb.toFixed(1)} MB`;
+    }
+
+    function formatSpeed(bps) {
+      if (!Number.isFinite(bps) || bps <= 0) return '';
+      const mbps = bps / (1024 * 1024);
+      if (mbps >= 1) return `${mbps.toFixed(1)} MB/s`;
+      const kbps = bps / 1024;
+      return `${Math.round(kbps)} KB/s`;
+    }
+
+    function stopDownloadProgressPoll() {
+      if (dlPollTimer) {
+        clearInterval(dlPollTimer);
+        dlPollTimer = null;
+      }
+      dlProgressActive = false;
+      dlWasSeenActive = false;
+      dlProgressWrap.classList.remove('visible');
+      dlProgressFill.classList.remove('indeterminate');
+      dlProgressFill.style.width = '0%';
+    }
+
+    function renderDownloadProgress(prog) {
+      if (!prog || !prog.active) {
+        if (dlWasSeenActive) {
+          stopDownloadProgressPoll();
+        }
+        return;
+      }
+      dlWasSeenActive = true;
+      dlProgressActive = true;
+      dlProgressWrap.classList.add('visible');
+
+      if (prog.phase === 'extracting') {
+        dlProgressFill.classList.add('indeterminate');
+        dlProgressFill.style.width = '';
+        statusText.className = '';
+        statusText.textContent = t('extractingFiles');
+        return;
+      }
+
+      const speed = formatSpeed(prog.speedBps);
+      const recv = formatBytes(prog.bytesReceived || 0);
+      if (prog.totalBytes && prog.percent !== null && prog.percent !== undefined) {
+        dlProgressFill.classList.remove('indeterminate');
+        dlProgressFill.style.width = `${Math.max(0, Math.min(100, prog.percent))}%`;
+        const total = formatBytes(prog.totalBytes);
+        const speedPart = speed ? ` · ${speed}` : '';
+        statusText.className = '';
+        statusText.textContent = `${t('downloading')} ${prog.percent}% (${recv} / ${total}${speedPart})`;
+      } else {
+        dlProgressFill.classList.add('indeterminate');
+        dlProgressFill.style.width = '';
+        const speedPart = speed ? ` · ${speed}` : '';
+        statusText.className = '';
+        statusText.textContent = `${t('downloading')} ${recv}${speedPart}`;
+      }
+    }
+
+    function startDownloadProgressPoll() {
+      stopDownloadProgressPoll();
+      const pollOnce = async () => {
+        try {
+          const res = await fetch('/api/download-progress');
+          if (!res.ok) return;
+          const prog = await res.json();
+          renderDownloadProgress(prog);
+        } catch {}
+      };
+      pollOnce();
+      dlPollTimer = setInterval(pollOnce, 300);
+    }
+
+    async function playGame(rom) {
+      if (isBusy) return;
+      isBusy = true;
+      setStatusBar('busy', t('startingGame', rom.name));
+      startDownloadProgressPoll();
+      renderGames(false);
+
+      try {
+        const res = await fetch(`/api/play/${rom.id}`, { method: 'POST' });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+      } catch (err) {
+        stopDownloadProgressPoll();
+        isBusy = false;
+        setStatusBar('error', err.message || 'Failed to start game');
+        renderGames(false);
+      }
+    }
+
+    let backgroundRefreshInFlight = false;
+
+    function applyLibraryData(data, preserveScroll = false) {
+      const mainEl = document.querySelector('main');
+      const prevScroll = preserveScroll && mainEl ? mainEl.scrollTop : 0;
+
+      allPlatforms = data.platforms || [];
+      allRoms = data.roms || [];
+      allCollections = data.collections || [];
+
+      if (allCollections.length === 0 && filterMode === 'collections') {
+        filterMode = 'platforms';
+      }
+
+      if (data.username) {
+        currentUsername = data.username;
+        updateUserBadge();
+      }
+
+      renderFilterPills();
+      renderGames(false);
+
+      if (preserveScroll && mainEl) {
+        mainEl.scrollTop = prevScroll;
+      }
+    }
+
+    async function backgroundRefreshLibrary() {
+      if (backgroundRefreshInFlight) return;
+      backgroundRefreshInFlight = true;
+      try {
+        const res = await fetch('/api/library?refresh=1');
+        if (!res.ok) return;
+        const fresh = await res.json();
+        if (fresh.changed) {
+          applyLibraryData(fresh, true);
+        }
+      } catch {
+      } finally {
+        backgroundRefreshInFlight = false;
+      }
+    }
+
+    async function loadLibrary({
+      forceRefresh = false,
+      silent = false,
+      skipBackgroundRefresh = false,
+    } = {}) {
+      if (!silent) {
+        setStatusBar('busy', t('loadingLibrary'));
+      }
+      try {
+        const url = forceRefresh ? '/api/library?refresh=1' : '/api/library';
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to load library');
+
+        applyLibraryData(data, silent);
+        if (!silent) {
+          setStatusBar('idle', 'Ready');
+        }
+
+        if (data.fromCache && !forceRefresh && !skipBackgroundRefresh) {
+          backgroundRefreshLibrary();
+        }
+      } catch (err) {
+        if (!silent) {
+          setStatusBar('error', err.message);
+        }
+      }
+    }
+
+    async function openSettings(force = false) {
+      const res = await fetch('/api/config');
+      const cfg = await res.json();
+      hasExistingToken = Boolean(cfg.hasToken);
+      document.getElementById('cfgUrl').value = cfg.rommUrl;
+      document.getElementById('cfgToken').value = '';
+      document.getElementById('cfgToken').placeholder = hasExistingToken
+        ? t('keepTokenPlaceholder')
+        : 'rmm_xxxxxxxxxxxxxxxxxxxxxxxx';
+      document.getElementById('cfgRaPath').value = cfg.retroarchPath;
+      document.getElementById('cfgCache').value = cfg.cacheDir;
+      document.getElementById('cancelSetupBtn').style.display = force ? 'none' : 'inline-block';
+      modalError.style.display = 'none';
+      setupModal.classList.add('open');
+    }
+
+    document.getElementById('browseRaBtn').onclick = async () => {
+      modalError.style.display = 'none';
+      const btn = document.getElementById('browseRaBtn');
+      isBrowsingRa = true;
+      btn.disabled = true;
+      btn.textContent = t('browsing');
+
+      try {
+        const res = await fetch('/api/browse-retroarch', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || t('browseFailed'));
+        if (data.path) {
+          document.getElementById('cfgRaPath').value = data.path;
+        }
+      } catch (err) {
+        modalError.textContent = err.message || t('browseFailed');
+        modalError.style.display = 'block';
+      } finally {
+        isBrowsingRa = false;
+        btn.disabled = false;
+        btn.textContent = t('browse');
+      }
+    };
+
+    document.getElementById('saveSetupBtn').onclick = async () => {
+      modalError.style.display = 'none';
+      const btn = document.getElementById('saveSetupBtn');
+      isSavingConfig = true;
+      btn.disabled = true;
+      btn.textContent = t('connecting');
+
+      try {
+        const payload = {
+          rommUrl: document.getElementById('cfgUrl').value,
+          rommToken: document.getElementById('cfgToken').value,
+          retroarchPath: document.getElementById('cfgRaPath').value,
+          cacheDir: document.getElementById('cfgCache').value,
+        };
+        const res = await fetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Connection failed');
+
+        if (data.username) {
+          currentUsername = data.username;
+          updateUserBadge();
+        }
+        setupModal.classList.remove('open');
+        await loadLibrary();
+      } catch (err) {
+        modalError.textContent = err.message;
+        modalError.style.display = 'block';
+      } finally {
+        isSavingConfig = false;
+        btn.disabled = false;
+        btn.textContent = t('saveConnect');
+      }
+    };
+
+    function sendUnloadShutdown() {
+      if (shutdownSent) return;
+      shutdownSent = true;
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/shutdown');
+      }
+    }
+
+    window.addEventListener('pagehide', sendUnloadShutdown);
+    window.addEventListener('beforeunload', sendUnloadShutdown);
+
+    dismissErrorBtn.onclick = async () => {
+      try {
+        await fetch('/api/clear-error', { method: 'POST' });
+      } catch {}
+      setStatusBar('idle', 'Ready');
+    };
+    resetBusyBtn.onclick = async () => {
+      stopDownloadProgressPoll();
+      try {
+        await fetch('/api/reset-status', { method: 'POST' });
+      } catch {}
+      isBusy = false;
+      setStatusBar('idle', 'Ready');
+      renderGames(false);
+    };
+    document.getElementById('cancelSetupBtn').onclick = () => setupModal.classList.remove('open');
+    document.getElementById('settingsBtn').onclick = () => openSettings(false);
+    document.getElementById('refreshBtn').onclick = () => loadLibrary({ forceRefresh: true });
+    document.getElementById('quitBtn').onclick = async () => {
+      shutdownSent = true;
+      try {
+        await fetch('/api/shutdown?force=1', { method: 'POST' });
+      } catch {}
+      window.close();
+    };
+    searchInput.oninput = () => renderGames(true);
+
+    // --- XInput Gamepad Navigation ---
+    function getGridColumns() {
+      const cards = gameGrid.querySelectorAll('.card');
+      if (cards.length < 2) return 1;
+      const firstTop = cards[0].offsetTop;
+      let cols = 0;
+      for (let i = 0; i < cards.length; i++) {
+        if (cards[i].offsetTop === firstTop) cols++;
+        else break;
+      }
+      return Math.max(1, cols);
+    }
+
+    function moveCardFocus(delta) {
+      if (currentFilteredRoms.length === 0) return;
+      gamepadHighlightActive = true;
+      const next = Math.max(
+        0,
+        Math.min(currentFilteredRoms.length - 1, focusedIndex + delta)
+      );
+      focusedIndex = next;
+      updateCardFocusVisual(true);
+    }
+
+    function cycleFilterPill(step) {
+      const pills = getActivePills();
+      if (pills.length === 0) return;
+      gamepadHighlightActive = true;
+      const activeId =
+        filterMode === 'collections' ? selectedCollectionId : selectedPlatform;
+      let idx = pills.findIndex((p) => p.id === activeId);
+      if (idx < 0) idx = 0;
+      const nextIdx = (idx + step + pills.length) % pills.length;
+      const nextPill = pills[nextIdx];
+
+      if (filterMode === 'collections') {
+        selectedCollectionId = nextPill.id;
+      } else {
+        selectedPlatform = nextPill.id;
+      }
+      renderFilterPills();
+      renderGames(true);
+      const pillEls = platformBar.querySelectorAll('.pill');
+      if (pillEls[nextIdx]) {
+        pillEls[nextIdx].scrollIntoView({ inline: 'nearest', block: 'nearest' });
+      }
+    }
+
+    const gpState = {
+      prevButtons: [],
+      dirHeld: null,
+      dirNextTime: 0,
+    };
+
+    window.addEventListener('blur', () => {
+      gpState.prevButtons = [];
+      gpState.dirHeld = null;
+    });
+
+    function pollGamepads(now) {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      const pad = Array.from(pads).find((p) => p && p.connected);
+      gpBadge.classList.toggle('connected', Boolean(pad));
+
+      if (pad && document.hasFocus() && !isBusy) {
+        const btns = pad.buttons.map((b) => b.pressed);
+        const justPressed = (i) => Boolean(btns[i] && !gpState.prevButtons[i]);
+
+        if (setupModal.classList.contains('open')) {
+          if (justPressed(0)) {
+            document.getElementById('saveSetupBtn').click();
+          } else if (justPressed(1) && document.getElementById('cancelSetupBtn').style.display !== 'none') {
+            setupModal.classList.remove('open');
+          }
+          gpState.prevButtons = btns;
+          requestAnimationFrame(pollGamepads);
+          return;
+        }
+
+        if (detailModal.classList.contains('open')) {
+          if (lightboxModal.classList.contains('open')) {
+            if (justPressed(1)) closeLightbox();
+          } else {
+            if (justPressed(0) && activeDetailRom) {
+              const rom = activeDetailRom;
+              closeDetailModal(false);
+              playOrInstallRom(rom);
+            } else if (justPressed(1)) {
+              closeDetailModal(true);
+            } else if (justPressed(4) || justPressed(5)) {
+              setDetailTab(activeDetailTab === 'overview' ? 'media' : 'overview');
+            } else if (activeDetailTab === 'media') {
+              if (justPressed(6) || justPressed(14)) {
+                cycleMediaSubTab(-1);
+              } else if (justPressed(7) || justPressed(15)) {
+                cycleMediaSubTab(1);
+              }
+            }
+          }
+          gpState.prevButtons = btns;
+          requestAnimationFrame(pollGamepads);
+          return;
+        }
+
+        // Directional input (D-Pad or Left Analog Stick)
+        const axX = pad.axes[0] || 0;
+        const axY = pad.axes[1] || 0;
+        let dir = null;
+        if (btns[12] || axY < -0.55) dir = 'up';
+        else if (btns[13] || axY > 0.55) dir = 'down';
+        else if (btns[14] || axX < -0.55) dir = 'left';
+        else if (btns[15] || axX > 0.55) dir = 'right';
+
+        if (dir) {
+          if (dir !== gpState.dirHeld || now >= gpState.dirNextTime) {
+            const cols = getGridColumns();
+            if (dir === 'left') moveCardFocus(-1);
+            else if (dir === 'right') moveCardFocus(1);
+            else if (dir === 'up') moveCardFocus(-cols);
+            else if (dir === 'down') moveCardFocus(cols);
+
+            gpState.dirNextTime =
+              dir !== gpState.dirHeld ? now + 320 : now + 110;
+            gpState.dirHeld = dir;
+          }
+        } else {
+          gpState.dirHeld = null;
+        }
+
+        // A: Open detail modal for focused card
+        if (justPressed(0) && currentFilteredRoms[focusedIndex]) {
+          gamepadHighlightActive = true;
+          updateCardFocusVisual(false);
+          openDetailModal(currentFilteredRoms[focusedIndex], focusedIndex);
+        }
+
+        // B: Clear search or reset platform filter
+        if (justPressed(1)) {
+          if (searchInput.value) {
+            searchInput.value = '';
+            renderGames(true);
+          } else if (filterMode === 'platforms' && selectedPlatform !== 'all') {
+            selectedPlatform = 'all';
+            renderFilterPills();
+            renderGames(true);
+          }
+        }
+
+        // X: Toggle Platforms / Collections
+        if (justPressed(2) && allCollections.length > 0) {
+          gamepadHighlightActive = true;
+          setFilterMode(filterMode === 'platforms' ? 'collections' : 'platforms');
+        }
+
+        // LB / RB: Cycle filter pills
+        if (justPressed(4)) cycleFilterPill(-1);
+        if (justPressed(5)) cycleFilterPill(1);
+
+        gpState.prevButtons = btns;
+      }
+
+      requestAnimationFrame(pollGamepads);
+    }
+
+    requestAnimationFrame(pollGamepads);
+
+    setInterval(async () => {
+      try {
+        const res = await fetch('/api/status');
+        const st = await res.json();
+        const wasBusy = isBusy;
+        isBusy = st.state === 'busy';
+
+        if (st.state === 'busy') {
+          if (!dlProgressActive) {
+            setStatusBar('busy', st.message);
+          }
+        } else if (st.state === 'error') {
+          stopDownloadProgressPoll();
+          setStatusBar('error', st.message);
+        } else if (wasBusy) {
+          stopDownloadProgressPoll();
+          setStatusBar('idle', 'Ready');
+          loadLibrary({ silent: true, skipBackgroundRefresh: true });
+        }
+        if (wasBusy !== isBusy) renderGames(false);
+      } catch {}
+    }, 1000);
+
+    (async () => {
+      applyLanguage(currentLang);
+      const res = await fetch('/api/config');
+      const cfg = await res.json();
+      if (!cfg.configured) {
+        openSettings(true);
+      } else {
+        loadLibrary();
+      }
+    })();
+  </script>
+</body>
+</html>
