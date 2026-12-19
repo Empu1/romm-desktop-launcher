@@ -57,7 +57,7 @@ jobs:
           $bootstrap = Join-Path $PWD 'scripts/start-launcher.ps1'
           [void][Management.Automation.Language.Parser]::ParseFile($bootstrap, [ref]$tokens, [ref]$parseErrors)
           if ($parseErrors.Count -ne 0) { throw ($parseErrors -join [Environment]::NewLine) }
-          $node = (Get-Command node.exe -CommandType Application).Source
+          $node = (Get-Command node.exe -CommandType Application | Select-Object -First 1).Source
           $nodeVersion = (& $node --version).Trim()
           if ($nodeVersion -cne 'v24.24.0') { throw 'Unexpected Node.js version.' }
           $license = Join-Path $env:RUNNER_TEMP 'RomM-Node-LICENSE.txt'
