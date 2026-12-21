@@ -692,7 +692,7 @@
     <div class="brand"><span class="dot"></span> RomM Launcher</div>
     <div class="user-badge" id="userBadge">Not connected</div>
     <div class="search-wrap">
-      <input type="text" id="searchInput" placeholder="Search games..." />
+      <input type="search" id="searchInput" name="romm-game-query" autocomplete="off" placeholder="Search games..." />
     </div>
     <div class="lang-toggle" title="Language / Idioma">
       <button type="button" data-lang="en">EN</button>
@@ -743,7 +743,7 @@
       <p id="setupDesc">Enter your RomM server details, your personal Client API Token, and the path to <b>retroarch.exe</b> on this PC.</p>
       <div class="field">
         <label id="lblUrl">RomM Server URL</label>
-        <input type="text" id="cfgUrl" placeholder="https://empu-romm.duckdns.org" />
+        <input type="url" id="cfgUrl" autocomplete="off" placeholder="https://empu-romm.duckdns.org" />
       </div>
       <div class="field">
         <label id="lblToken">Client API Token (from RomM User Settings)</label>
@@ -950,6 +950,7 @@
     const modePlatformsBtn = document.getElementById('modePlatformsBtn');
     const modeCollectionsBtn = document.getElementById('modeCollectionsBtn');
     const searchInput = document.getElementById('searchInput');
+    let rommServerUrl = '';
     const statusDot = document.getElementById('statusDot');
     const statusText = document.getElementById('statusText');
     const dismissErrorBtn = document.getElementById('dismissErrorBtn');
@@ -1164,7 +1165,18 @@
       }
     }
 
+    function clearRestoredSearch() {
+      const value = searchInput.value.trim().replace(/\/+$/, '');
+      // Edge can restore the settings URL in this unrelated input without firing input.
+      if (searchInput.matches(':autofill') || (rommServerUrl && value === rommServerUrl)) {
+        searchInput.value = '';
+        return true;
+      }
+      return false;
+    }
+
     function renderGames(resetFocus = false) {
+      clearRestoredSearch();
       const query = normalize(searchInput.value);
       let collectionRomSet = null;
 
@@ -1829,6 +1841,7 @@
       const res = await fetch('/api/config');
       const cfg = await res.json();
       hasExistingToken = Boolean(cfg.hasToken);
+      rommServerUrl = (cfg.rommUrl || '').trim().replace(/\/+$/, '');
       document.getElementById('cfgUrl').value = cfg.rommUrl;
       document.getElementById('cfgToken').value = '';
       document.getElementById('cfgToken').placeholder = hasExistingToken
@@ -1891,6 +1904,7 @@
           currentUsername = data.username;
           updateUserBadge();
         }
+        rommServerUrl = payload.rommUrl.trim().replace(/\/+$/, '');
         setupModal.classList.remove('open');
         await loadLibrary();
       } catch (err) {
@@ -1940,6 +1954,9 @@
       window.close();
     };
     searchInput.oninput = () => renderGames(true);
+    window.addEventListener('pageshow', () => {
+      if (clearRestoredSearch()) renderGames(true);
+    });
 
     // --- XInput Gamepad Navigation ---
     function getGridColumns() {
@@ -2131,9 +2148,11 @@
     }, 1000);
 
     (async () => {
+      searchInput.value = '';
       applyLanguage(currentLang);
       const res = await fetch('/api/config');
       const cfg = await res.json();
+      rommServerUrl = (cfg.rommUrl || '').trim().replace(/\/+$/, '');
       if (!cfg.configured) {
         openSettings(true);
       } else {
