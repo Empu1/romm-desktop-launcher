@@ -169,7 +169,44 @@
       gap: 8px;
       overflow-x: auto;
       flex: 1;
-      padding-bottom: 2px;
+      min-width: 0;
+      padding-bottom: 8px;
+    }
+
+    @media (forced-colors: none) {
+      :is(.platforms, main, .detail-body) {
+        --scrollbar-thumb: #7665a7;
+        --scrollbar-track: var(--bg);
+      }
+
+      @supports selector(::-webkit-scrollbar) {
+        :is(.platforms, main, .detail-body)::-webkit-scrollbar {
+          width: 12px;
+          height: 12px;
+        }
+        :is(.platforms, main, .detail-body)::-webkit-scrollbar-track {
+          background-color: var(--scrollbar-track);
+          border-radius: 999px;
+        }
+        :is(.platforms, main, .detail-body)::-webkit-scrollbar-thumb {
+          background-color: var(--scrollbar-thumb);
+          border: 2px solid var(--scrollbar-track);
+          border-radius: 999px;
+        }
+        :is(.platforms, main, .detail-body)::-webkit-scrollbar-thumb:hover,
+        :is(.platforms, main, .detail-body)::-webkit-scrollbar-thumb:active {
+          background-color: var(--accent-2);
+        }
+        :is(.platforms, main, .detail-body)::-webkit-scrollbar-corner {
+          background-color: var(--scrollbar-track);
+        }
+      }
+
+      @supports not selector(::-webkit-scrollbar) {
+        :is(.platforms, main, .detail-body) {
+          scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+        }
+      }
     }
     .pill {
       background: var(--panel);
