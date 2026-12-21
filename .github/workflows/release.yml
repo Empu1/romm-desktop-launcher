@@ -43,7 +43,7 @@ jobs:
           architecture: x64
           package-manager-cache: false
 
-      - name: Build portable and update ZIPs
+      - name: Build portable launcher ZIP
         shell: pwsh
         run: |
           npm ci --omit=dev --ignore-scripts --no-audit --no-fund
@@ -65,9 +65,29 @@ jobs:
           $sourceEpoch = git log -1 --format=%ct
           if ($LASTEXITCODE -ne 0 -or $sourceEpoch -notmatch '^[0-9]+$') { throw 'Could not read the tagged commit timestamp.' }
           $sourceDate = [DateTimeOffset]::FromUnixTimeSeconds([long]$sourceEpoch)
-          & './scripts/package-release.ps1' -SourceDate $sourceDate -Tag $env:RELEASE_TAG -NodeExecutable $node -NodeLicense $license -OutputDirectory (Join-Path $env:RUNNER_TEMP 'romm-dist')
+          $dist = Join-Path $env:RUNNER_TEMP 'romm-dist'
+          & './scripts/package-release.ps1' -SourceDate $sourceDate -Tag $env:RELEASE_TAG -NodeExecutable $node -NodeLicense $license -OutputDirectory $dist
 
-      - name: Attach release assets
+          # Check both uses of the same ZIP before it can be published.
+          . $bootstrap
+          $zip = Join-Path $dist $UpdateAsset
+          $clean = Join-Path $env:RUNNER_TEMP 'romm-portable-smoke'
+          $staged = Join-Path $env:RUNNER_TEMP 'romm-update-smoke'
+          $version = $env:RELEASE_TAG.Substring(1)
+          Expand-Archive -LiteralPath $zip -DestinationPath $clean
+          if ((Read-AppVersion $clean) -cne $version -or
+              !(Test-Path -LiteralPath (Join-Path $clean 'Launch RomM.bat') -PathType Leaf) -or
+              !(Test-Path -LiteralPath (Join-Path $clean 'scripts/start-launcher.ps1') -PathType Leaf)) {
+            throw 'Portable ZIP is missing its startup files or has the wrong version.'
+          }
+          Expand-SafePayload $zip $staged $version
+          foreach ($file in @('Launch RomM.bat','scripts/start-launcher.ps1','README.txt')) {
+            if (Test-Path -LiteralPath (Join-Path $staged $file)) {
+              throw "Update staging must not copy $file."
+            }
+          }
+
+      - name: Attach portable launcher ZIP
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,18 +103,16 @@ jobs:
           $tagCommit = ($refs | Select-Object -Last 1) -split '\s+'
           if ($tagCommit[0] -cne $env:GITHUB_SHA) { throw 'The tag no longer points to this build.' }
           $dist = Join-Path $env:RUNNER_TEMP 'romm-dist'
-          foreach ($name in 'RomM-Desktop-Launcher-win-x64.zip', 'app-update.zip') {
-            $file = Join-Path $dist $name
-            $hash = 'sha256:' + (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
-            $existing = @($release.assets | Where-Object { $_.name -ceq $name })
-            if ($existing.Count) {
-              if ($existing.Count -ne 1 -or $existing[0].state -ne 'uploaded' -or $existing[0].digest -cne $hash) {
-                throw "Asset $name already exists with different or unknown content. Do not overwrite a published build."
-              }
-              Write-Output "Asset $name already matches; skipping."
-              continue
+          $name = 'RomM-Desktop-Launcher-win-x64.zip'
+          $file = Join-Path $dist $name
+          $hash = 'sha256:' + (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+          $existing = @($release.assets | Where-Object { $_.name -ceq $name })
+          if ($existing.Count) {
+            if ($existing.Count -ne 1 -or $existing[0].state -ne 'uploaded' -or $existing[0].digest -cne $hash) {
+              throw "Asset $name already exists with different or unknown content. Do not overwrite a published build."
             }
+            Write-Output "Asset $name already matches; skipping."
+          } else {
             gh release upload $env:RELEASE_TAG $file --repo $env:GITHUB_REPOSITORY
             if ($LASTEXITCODE -ne 0) { throw "Upload failed: $name" }
           }
-

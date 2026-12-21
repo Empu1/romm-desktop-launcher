@@ -1,4 +1,4 @@
-# Build two flat Windows x64 launcher ZIPs from a prepared checkout.
+# Build one flat Windows x64 launcher ZIP from a prepared checkout.
 # Run "npm ci --omit=dev --ignore-scripts" before packaging.
 [CmdletBinding()]
 param(
@@ -20,8 +20,7 @@ $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
 $outDir = [IO.Path]::GetFullPath($OutputDirectory)
 [void][IO.Directory]::CreateDirectory($outDir)
 $portableZip = Join-Path $outDir 'RomM-Desktop-Launcher-win-x64.zip'
-$updateZip = Join-Path $outDir 'app-update.zip'
-if ((Test-Path -LiteralPath $portableZip) -or (Test-Path -LiteralPath $updateZip)) {
+if (Test-Path -LiteralPath $portableZip) {
     throw 'Output ZIP already exists. Use an empty output directory.'
 }
 
@@ -72,7 +71,7 @@ foreach ($folder in ('lib', 'public', 'node_modules')) {
 $members.Add('runtime/node.exe', (Get-PlainFile $NodeExecutable).FullName)
 $members.Add('runtime/LICENSE.txt', (Get-PlainFile $NodeLicense).FullName)
 foreach ($key in $portableMembers.Keys) {
-    [void](Get-PlainFile $portableMembers[$key])
+    $members.Add($key, (Get-PlainFile $portableMembers[$key]).FullName)
 }
 
 $pkg = Get-Content -LiteralPath $members['package.json'] -Raw | ConvertFrom-Json -AsHashtable
@@ -90,7 +89,7 @@ $utf8 = [Text.UTF8Encoding]::new($false)
 $entryTime = $SourceDate.ToUniversalTime()
 if ($entryTime.Year -lt 1980 -or $entryTime.Year -gt 2107) { throw 'Invalid ZIP timestamp.' }
 
-function Write-LauncherArchive([string]$Path, [bool]$IncludeBootstrap) {
+function Write-LauncherArchive([string]$Path) {
     $archive = [IO.Compression.ZipFile]::Open($Path, [IO.Compression.ZipArchiveMode]::Create)
     try {
         foreach ($kv in $members.GetEnumerator()) {
@@ -107,26 +106,11 @@ function Write-LauncherArchive([string]$Path, [bool]$IncludeBootstrap) {
                 }
             } finally { $destination.Dispose() }
         }
-        if ($IncludeBootstrap) {
-            foreach ($name in $portableMembers.Keys) {
-                $entry = $archive.CreateEntry($name, [IO.Compression.CompressionLevel]::Optimal)
-                $entry.LastWriteTime = $entryTime
-                $destination = $entry.Open()
-                try {
-                    $source = [IO.File]::OpenRead($portableMembers[$name])
-                    try { $source.CopyTo($destination) } finally { $source.Dispose() }
-                } finally { $destination.Dispose() }
-            }
-        }
     } finally { $archive.Dispose() }
 }
 
-Write-LauncherArchive $portableZip $true
-Write-LauncherArchive $updateZip $false
+Write-LauncherArchive $portableZip
 
-foreach ($file in ($portableZip, $updateZip)) {
-    $artifact = Get-Item -LiteralPath $file
-    $sha = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
-    Write-Output "$($artifact.Name): $($artifact.Length) bytes, sha256:$sha"
-}
-
+$artifact = Get-Item -LiteralPath $portableZip
+$sha = (Get-FileHash -LiteralPath $portableZip -Algorithm SHA256).Hash.ToLowerInvariant()
+Write-Output "$($artifact.Name): $($artifact.Length) bytes, sha256:$sha"
