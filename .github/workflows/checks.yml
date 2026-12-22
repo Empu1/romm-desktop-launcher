@@ -28,7 +28,7 @@ jobs:
             os: windows-2025
             command: npm test
           - check: Playwright
-            os: ubuntu-latest
+            os: windows-2025
             command: npm run test:ui
           - check: Windows ZIP
             os: windows-2025
@@ -47,6 +47,6 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Install Chromium
         if: matrix.check == 'Playwright'
-        run: npx playwright install --with-deps --only-shell chromium
+        run: npx playwright install --only-shell chromium
       - name: Run ${{ matrix.check }}
         run: ${{ matrix.command }}
