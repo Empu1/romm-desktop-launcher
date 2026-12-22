@@ -8,7 +8,7 @@ Add-Type -AssemblyName System.Net.Http
 
 $Repo = 'Empu1/romm-desktop-launcher'
 $ReleaseApi = [Uri]"https://api.github.com/repos/$Repo/releases/latest"
-$UpdateAsset = 'app-update.zip'
+$UpdateAsset = 'RomM-Desktop-Launcher-win-x64.zip'
 $LocalPort = 4173
 $HealthUri = [Uri]"http://127.0.0.1:$LocalPort/api/launcher-health"
 $MaxZipBytes = 160MB
@@ -131,10 +131,14 @@ function Get-PayloadEntryName([string]$Name) {
         }
         if ($segment -ieq '.env' -or $segment -ieq '.git') { throw 'Update ZIP contains a non-app entry.' }
     }
+    # These come with the portable ZIP for fresh installs, not staged updates.
+    if (!$directory -and $relative -cin @('Launch RomM.bat','scripts/start-launcher.ps1','README.txt')) {
+        return @{ Relative = $relative; IsDirectory = $false; BootstrapOnly = $true }
+    }
     if ($relative -notmatch '^(?:package(?:-lock)?\.json|index\.js|server\.js|runtime/(?:node\.exe|LICENSE\.txt)|runtime|(?:lib|public|node_modules)(?:/.*)?)$') {
         throw 'Update ZIP includes a file outside the app payload.'
     }
-    @{ Relative = $relative; IsDirectory = $directory }
+    @{ Relative = $relative; IsDirectory = $directory; BootstrapOnly = $false }
 }
 
 function Expand-SafePayload([string]$ZipPath, [string]$Target, [string]$ExpectedVersion) {
@@ -167,6 +171,7 @@ function Expand-SafePayload([string]$ZipPath, [string]$Target, [string]$Expected
         }
         [void][IO.Directory]::CreateDirectory($Target)
         foreach ($item in $entries.Values) {
+            if ($item.Name.BootstrapOnly) { continue }
             if ($item.Name.IsDirectory) {
                 if ($item.Entry.Length -ne 0) { throw 'A ZIP directory entry contains bytes.' }
                 [void][IO.Directory]::CreateDirectory($item.Destination)
