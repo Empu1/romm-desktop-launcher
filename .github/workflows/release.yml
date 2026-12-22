@@ -1,9 +1,8 @@
 name: Publish Windows launcher
 
 on:
-  pull_request_target:
+  push:
     branches: [main]
-    types: [closed]
 
 permissions:
   contents: read
@@ -14,28 +13,18 @@ concurrency:
 
 jobs:
   publish:
-    if: github.event.pull_request.merged == true
     runs-on: windows-2025
     timeout-minutes: 15
     permissions:
       contents: write
-    env:
-      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
 
     steps:
-      # Only build commits already on main, never the source branch of a PR.
+      # Pin the build to this push even if another merge lands while queued.
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          ref: refs/heads/main
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Select the merged revision
-        shell: pwsh
-        run: |
-          git merge-base --is-ancestor $env:MERGE_SHA HEAD
-          if ($LASTEXITCODE -ne 0) { throw 'The merged commit is not on main.' }
-          git checkout --detach $env:MERGE_SHA
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
@@ -53,7 +42,7 @@ jobs:
             Write-Output 'A stable tag already contains this merge. Skipping publication.'
           } else {
             "tag=$tag" >> $env:GITHUB_OUTPUT
-            Write-Output "Packaging $tag from $env:MERGE_SHA"
+            Write-Output "Packaging $tag from $env:GITHUB_SHA"
           }
 
       - name: Build and test portable install and update
@@ -72,4 +61,4 @@ jobs:
         run: |
           $file = Join-Path $env:RUNNER_TEMP 'romm-dist/RomM-Desktop-Launcher-win-x64.zip'
           # With an asset, gh uploads to a draft before making the release public.
-          gh release create $env:RELEASE_TAG $file --repo $env:GITHUB_REPOSITORY --target $env:MERGE_SHA --title $env:RELEASE_TAG --generate-notes --latest
+          gh release create $env:RELEASE_TAG $file --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title $env:RELEASE_TAG --generate-notes --latest
