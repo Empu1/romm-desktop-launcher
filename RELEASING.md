@@ -35,10 +35,12 @@ npm run test:ui
 
 ## Automatic release
 
-Merging a PR into `main` queues a Windows x64 build of the merged commit.
-Closing a PR without merging or pushing to another branch does not publish.
-The workflow checks that the commit belongs to `main` and skips commits
-already included in a stable tag.
+Each push to `main` queues a Windows x64 build. Keep **Require a pull
+request before merging** enabled on `main` so releases follow PR merges.
+Any direct push allowed by a bypass would also trigger a release.
+Closing a PR without merging, pushing to another branch or creating a tag
+does not publish. The build and release tag use the exact commit from the
+push. The workflow skips commits already included in a stable tag.
 
 The next version increments the patch of the highest stable `vX.Y.Z` tag
 or the source package version, whichever is higher. For example, after
