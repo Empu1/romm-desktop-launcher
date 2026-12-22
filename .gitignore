@@ -13,5 +13,7 @@ updater.log
 *.lnk
 
 *.log
+test-results/
+playwright-report/
 AGENTS.md
 rebuild-zip.ps1

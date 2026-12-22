@@ -1,0 +1,14 @@
+{
+  "overrides": [
+    { "files": ["**/*.html"], "customSyntax": "postcss-html" }
+  ],
+  "rules": {
+    "no-unknown-custom-properties": true,
+    "custom-property-no-missing-var-function": true,
+    "color-no-invalid-hex": true,
+    "declaration-block-no-duplicate-properties": true,
+    "declaration-block-no-duplicate-custom-properties": true,
+    "property-no-unknown": true,
+    "unit-no-unknown": true
+  }
+}
