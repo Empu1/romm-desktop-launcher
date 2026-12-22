@@ -195,7 +195,7 @@
         }
         :is(.platforms, main, .detail-body)::-webkit-scrollbar-thumb:hover,
         :is(.platforms, main, .detail-body)::-webkit-scrollbar-thumb:active {
-          background-color: var(--accent-2);
+          background-color: var(--accent-hover);
         }
         :is(.platforms, main, .detail-body)::-webkit-scrollbar-corner {
           background-color: var(--scrollbar-track);
@@ -834,6 +834,7 @@
     <img id="lightboxImg" src="" alt="" />
   </div>
 
+  <script src="/library.js"></script>
   <script>
     const I18N = {
       en: {
@@ -1047,10 +1048,6 @@
       return msg;
     }
 
-    function normalize(str) {
-      return (str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    }
-
     function updateUserBadge() {
       userBadge.textContent = currentUsername
         ? `${t('userPrefix')}: ${currentUsername}`
@@ -1140,28 +1137,12 @@
     modeCollectionsBtn.onclick = () => setFilterMode('collections');
 
     function getActivePills() {
-      if (filterMode === 'collections') {
-        const romIdSet = new Set(allRoms.map((r) => r.id));
-        return allCollections.map((c) => {
-          const validCount = (c.rom_ids || []).filter((id) => romIdSet.has(id)).length;
-          return {
-            id: c.id,
-            name: `${c.name} (${validCount})`,
-          };
-        });
-      }
-
-      const counts = {};
-      allRoms.forEach((r) => {
-        counts[r.platform_slug] = (counts[r.platform_slug] || 0) + 1;
+      return getFilterPills(allRoms, {
+        filterMode,
+        collections: allCollections,
+        platforms: allPlatforms,
+        allLabel: t('all'),
       });
-
-      return [
-        { id: 'all', name: `${t('all')} (${allRoms.length})` },
-        ...allPlatforms
-          .filter((p) => counts[p.slug])
-          .map((p) => ({ id: p.slug, name: `${p.name} (${counts[p.slug]})` })),
-      ];
     }
 
     function renderFilterPills() {
@@ -1203,9 +1184,7 @@
     }
 
     function clearRestoredSearch() {
-      const value = searchInput.value.trim().replace(/\/+$/, '');
-      // Edge can restore the settings URL in this unrelated input without firing input.
-      if (searchInput.matches(':autofill') || (rommServerUrl && value === rommServerUrl)) {
+      if (isRestoredSearch(searchInput.value, rommServerUrl, searchInput.matches(':autofill'))) {
         searchInput.value = '';
         return true;
       }
@@ -1214,24 +1193,12 @@
 
     function renderGames(resetFocus = false) {
       clearRestoredSearch();
-      const query = normalize(searchInput.value);
-      let collectionRomSet = null;
-
-      if (filterMode === 'collections' && selectedCollectionId) {
-        const col = allCollections.find((c) => c.id === selectedCollectionId);
-        collectionRomSet = new Set(col?.rom_ids || []);
-      }
-
-      const filtered = allRoms.filter((r) => {
-        if (filterMode === 'collections') {
-          if (collectionRomSet && !collectionRomSet.has(r.id)) return false;
-        } else if (selectedPlatform !== 'all' && r.platform_slug !== selectedPlatform) {
-          return false;
-        }
-        if (query && !normalize(r.name).includes(query) && !normalize(r.fs_name).includes(query)) {
-          return false;
-        }
-        return true;
+      const filtered = filterRoms(allRoms, {
+        search: searchInput.value,
+        filterMode,
+        selectedPlatform,
+        collections: allCollections,
+        selectedCollectionId,
       });
 
       currentFilteredRoms = filtered;

@@ -1,118 +1,75 @@
-name: Publish Windows launcher assets
+name: Publish Windows launcher
 
 on:
-  release:
-    types: [published]
+  pull_request_target:
+    branches: [main]
+    types: [closed]
 
 permissions:
   contents: read
 
 concurrency:
-  group: romm-release-assets-${{ github.event.release.id }}
-  cancel-in-progress: false
+  group: windows-launcher-release
+  queue: max
 
 jobs:
-  assets:
-    if: github.event.release.draft == false && github.event.release.prerelease == false
+  publish:
+    if: github.event.pull_request.merged == true
     runs-on: windows-2025
     timeout-minutes: 15
     permissions:
       contents: write
     env:
-      RELEASE_TAG: ${{ github.event.release.tag_name }}
-      RELEASE_ID: ${{ github.event.release.id }}
+      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
 
     steps:
-      - name: Validate release tag
-        shell: pwsh
-        run: |
-          if ($env:RELEASE_TAG -cnotmatch '^v(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$') {
-            throw 'Publish a stable tag in vX.Y.Z format (for example v1.0.1).'
-          }
-
-      - name: Check out the published commit
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      # Only build commits already on main, never the source branch of a PR.
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          ref: ${{ github.sha }}
+          ref: refs/heads/main
+          fetch-depth: 0
           persist-credentials: false
 
-      - name: Set up Windows x64 Node.js
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+      - name: Select the merged revision
+        shell: pwsh
+        run: |
+          git merge-base --is-ancestor $env:MERGE_SHA HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'The merged commit is not on main.' }
+          git checkout --detach $env:MERGE_SHA
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version: '24.24.0'
           architecture: x64
           package-manager-cache: false
 
-      - name: Build portable launcher ZIP
+      - name: Increment the stable patch version
+        id: version
         shell: pwsh
         run: |
-          npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed.' }
-          node --check server.js
-          if ($LASTEXITCODE -ne 0) { throw 'server.js failed syntax validation.' }
-          node --check index.js
-          if ($LASTEXITCODE -ne 0) { throw 'index.js failed syntax validation.' }
-          $tokens = $null
-          $parseErrors = $null
-          $bootstrap = Join-Path $PWD 'scripts/start-launcher.ps1'
-          [void][Management.Automation.Language.Parser]::ParseFile($bootstrap, [ref]$tokens, [ref]$parseErrors)
-          if ($parseErrors.Count -ne 0) { throw ($parseErrors -join [Environment]::NewLine) }
-          $node = (Get-Command node.exe -CommandType Application | Select-Object -First 1).Source
-          $nodeVersion = (& $node --version).Trim()
-          if ($nodeVersion -cne 'v24.24.0') { throw 'Unexpected Node.js version.' }
-          $license = Join-Path $env:RUNNER_TEMP 'RomM-Node-LICENSE.txt'
-          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/nodejs/node/$nodeVersion/LICENSE" -OutFile $license -TimeoutSec 30
-          $sourceEpoch = git log -1 --format=%ct
-          if ($LASTEXITCODE -ne 0 -or $sourceEpoch -notmatch '^[0-9]+$') { throw 'Could not read the tagged commit timestamp.' }
-          $sourceDate = [DateTimeOffset]::FromUnixTimeSeconds([long]$sourceEpoch)
-          $dist = Join-Path $env:RUNNER_TEMP 'romm-dist'
-          & './scripts/package-release.ps1' -SourceDate $sourceDate -Tag $env:RELEASE_TAG -NodeExecutable $node -NodeLicense $license -OutputDirectory $dist
-
-          # Check both uses of the same ZIP before it can be published.
-          . $bootstrap
-          $zip = Join-Path $dist $UpdateAsset
-          $clean = Join-Path $env:RUNNER_TEMP 'romm-portable-smoke'
-          $staged = Join-Path $env:RUNNER_TEMP 'romm-update-smoke'
-          $version = $env:RELEASE_TAG.Substring(1)
-          Expand-Archive -LiteralPath $zip -DestinationPath $clean
-          if ((Read-AppVersion $clean) -cne $version -or
-              !(Test-Path -LiteralPath (Join-Path $clean 'Launch RomM.bat') -PathType Leaf) -or
-              !(Test-Path -LiteralPath (Join-Path $clean 'scripts/start-launcher.ps1') -PathType Leaf)) {
-            throw 'Portable ZIP is missing its startup files or has the wrong version.'
-          }
-          Expand-SafePayload $zip $staged $version
-          foreach ($file in @('Launch RomM.bat','scripts/start-launcher.ps1','README.txt')) {
-            if (Test-Path -LiteralPath (Join-Path $staged $file)) {
-              throw "Update staging must not copy $file."
-            }
+          $tag = node scripts/next-release.js
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to calculate the release version.' }
+          if (!$tag) {
+            Write-Output 'A stable tag already contains this merge. Skipping publication.'
+          } else {
+            "tag=$tag" >> $env:GITHUB_OUTPUT
+            Write-Output "Packaging $tag from $env:MERGE_SHA"
           }
 
-      - name: Attach portable launcher ZIP
+      - name: Build and test portable install and update
+        if: steps.version.outputs.tag != ''
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
         shell: pwsh
+        run: ./scripts/build-release.ps1 -Tag $env:RELEASE_TAG
+
+      - name: Publish the verified ZIP as the latest stable release
+        if: steps.version.outputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
-          # Check the same release is still public/stable before attaching binaries.
-          $release = gh api "repos/$env:GITHUB_REPOSITORY/releases/$env:RELEASE_ID" | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0 -or $release.draft -or $release.prerelease -or $release.tag_name -cne $env:RELEASE_TAG) {
-            throw 'The release is missing or was changed while packaging.'
-          }
-          $refs = git ls-remote origin "refs/tags/$env:RELEASE_TAG" "refs/tags/$env:RELEASE_TAG^{}"
-          if ($LASTEXITCODE -ne 0 -or !$refs) { throw 'Could not confirm the published tag.' }
-          $tagCommit = ($refs | Select-Object -Last 1) -split '\s+'
-          if ($tagCommit[0] -cne $env:GITHUB_SHA) { throw 'The tag no longer points to this build.' }
-          $dist = Join-Path $env:RUNNER_TEMP 'romm-dist'
-          $name = 'RomM-Desktop-Launcher-win-x64.zip'
-          $file = Join-Path $dist $name
-          $hash = 'sha256:' + (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
-          $existing = @($release.assets | Where-Object { $_.name -ceq $name })
-          if ($existing.Count) {
-            if ($existing.Count -ne 1 -or $existing[0].state -ne 'uploaded' -or $existing[0].digest -cne $hash) {
-              throw "Asset $name already exists with different or unknown content. Do not overwrite a published build."
-            }
-            Write-Output "Asset $name already matches; skipping."
-          } else {
-            gh release upload $env:RELEASE_TAG $file --repo $env:GITHUB_REPOSITORY
-            if ($LASTEXITCODE -ne 0) { throw "Upload failed: $name" }
-          }
+          $file = Join-Path $env:RUNNER_TEMP 'romm-dist/RomM-Desktop-Launcher-win-x64.zip'
+          # With an asset, gh uploads to a draft before making the release public.
+          gh release create $env:RELEASE_TAG $file --repo $env:GITHUB_REPOSITORY --target $env:MERGE_SHA --title $env:RELEASE_TAG --generate-notes --latest

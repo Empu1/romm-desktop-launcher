@@ -694,6 +694,12 @@ const server = http.createServer(async (req, res) => {
       return res.end(html);
     }
 
+    if (req.method === 'GET' && pathname === '/library.js') {
+      const script = fs.readFileSync(path.join(PUBLIC_DIR, 'library.js'), 'utf8');
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      return res.end(script);
+    }
+
     if (req.method === 'GET' && pathname === '/api/launcher-health') {
       return sendJson(res, 200, {
         app: 'romm-desktop-launcher',

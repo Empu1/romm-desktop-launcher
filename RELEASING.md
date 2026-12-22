@@ -2,45 +2,73 @@
 
 ## One-time setup
 
-1. Start from a clean checkout. Don't commit local `.env` files, tokens,
-   cache, saves, `node_modules` or the bundled runtime.
-2. Make the repository public and allow GitHub Actions to run. The workflow
-   needs its built-in `GITHUB_TOKEN` to have `contents: write`. No personal
-   access token or additional secret is required.
+1. Keep the repository public so the launcher can fetch the latest release.
+   Allow GitHub Actions to run. Only the release job needs `contents: write`
+   on the built-in `GITHUB_TOKEN`. No personal token is required.
+2. A repository administrator can require all four checks by importing
+   [main-ruleset.json](.github/main-ruleset.json) in **Settings → Rules →
+   Rulesets → New ruleset → Import a ruleset**. Review the target
+   (`refs/heads/main`) and save with **Active** enforcement. Committing the
+   JSON alone does not enable the rule. The rule requires the branch to be
+   up to date and accepts checks from GitHub Actions only.
 
-## Installing the launcher
+## Pull request checks
 
-Download `RomM-Desktop-Launcher-win-x64.zip` from the latest release, extract
-it to a folder and open `Launch RomM.bat`. Always use that original batch
-file; it checks for new versions on startup. If you tried the old two-ZIP
-build, use the new portable ZIP once, with the launcher closed, to refresh
-its bootstrap. Don't overwrite or share your local `.env`.
+Pull requests targeting `main` run four read-only jobs. To test locally on
+Windows, use Node.js 24, Windows PowerShell 5.1 and PowerShell 7.
 
-## Every release
+```sh
+npm ci --ignore-scripts
+npm run lint:css
+npm test
+npx playwright install --only-shell chromium
+npm run test:ui
+```
 
-1. On GitHub open **Releases → Draft a new release**. Create a stable tag such
-   as `v1.0.1` pointing to the commit to ship, with these workflow files on it.
-   Publish it as a normal release, not a prerelease.
-2. Watch **Actions**. When it succeeds, GitHub attaches one Windows ZIP:
-   `RomM-Desktop-Launcher-win-x64.zip`. The same asset serves first-time installs
-   and automatic updates. No manual upload is needed.
-3. Close and reopen the launcher to check for an update. If GitHub is offline
-   or the asset is still building, it opens the installed version and checks
-   again on a later launch. The package version is derived from the git tag
-   during packaging. Publish a new, higher version for each new build.
+- **Stylelint** checks the CSS in the HTML and any stylesheets under `public/`.
+- **Node.js** tests search, filters, release numbering and the real updater
+  against local fixtures. On Windows it exercises both PowerShell versions.
+- **Playwright** checks the painted scrollbars on hover, press and drag
+  using a simulated library. No RomM account is needed.
+- **Windows ZIP** builds a disposable package using the release script and
+  tests a fresh install and staging an update. It publishes nothing.
 
-The updater uses GitHub's HTTPS API and validates the download against the
-size and SHA-256 digest shown by GitHub for that asset. This is not an
-independent signature: protect release and workflow write access. The update
-installs the app in a separate folder and leaves the base launcher, settings,
-ROM cache and RetroArch saves in place. If an updated server cannot start, the
-launcher falls back to the last working version. On automatic updates, the
-portable ZIP's bootstrap files and README are skipped. To update the bootstrap
-itself, extract the full ZIP manually with the launcher closed.
+## Automatic release
 
-If your repository uses [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases),
-the publish-first flow cannot add assets. Leave immutability off for this
-workflow, or attach the ZIP to a draft before publishing by a separate
-process. To skip the update check for one startup, use
-"Launch RomM.bat" -SkipUpdate from a command prompt. The local update log
-is .romm-updates/update.log. Retained versions occupy disk space in that folder.
+Merging a PR into `main` queues a Windows x64 build of the merged commit.
+Closing a PR without merging or pushing to another branch does not publish.
+The workflow checks that the commit belongs to `main` and skips commits
+already included in a stable tag.
+
+The next version increments the patch of the highest stable `vX.Y.Z` tag
+or the source package version, whichever is higher. For example, after
+`v1.0.2` the next merge publishes `v1.0.3`. The build writes this version to
+`package.json` and both version fields in `package-lock.json` inside the ZIP.
+It does not commit generated changes back to `main`.
+
+The release job installs production dependencies, packages the app and runs
+the same ZIP tests as the PR. It uploads `RomM-Desktop-Launcher-win-x64.zip`
+to a draft before publishing it as the latest stable release. If the build
+fails, check **Actions → Publish Windows launcher**. Before retrying a failed
+upload, check for an unfinished draft for that tag. Never overwrite a
+published asset.
+
+## Installing and updating
+
+Download the ZIP from the latest release, extract it to a folder and open
+`Launch RomM.bat`. Close and reopen the launcher to check for updates.
+If GitHub is offline, it opens the installed version and tries again at the
+next launch. If you used the old two-ZIP build, extract the current portable
+ZIP once with the launcher closed to refresh the bootstrap. Keep your
+local `.env` private.
+
+The updater validates the size and SHA-256 digest supplied by GitHub over
+HTTPS. Protect release and workflow write access because the digest is not
+an independent signature. The updater stages the app separately and
+preserves the batch file, bootstrap, README, settings, ROM cache and saves.
+If an updated server fails to start, the launcher falls back to the last
+working version.
+
+To skip the update check once, run `"Launch RomM.bat" -SkipUpdate` from a
+command prompt. The log is in `.romm-updates/update.log`. Retained versions
+also occupy disk space in that folder.
