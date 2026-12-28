@@ -1029,6 +1029,12 @@
       if (msg === 'RomM URL or API Token is not configured yet.') {
         return 'La URL de RomM o el token de API aún no están configurados.';
       }
+      if ((m = msg.match(/^Downloading BIOS \((\d+\/\d+)\): (.+)\.\.\.$/))) {
+        return `Descargando BIOS (${m[1]}): ${m[2]}...`;
+      }
+      if ((m = msg.match(/^Downloading BIOS: (.+)\.\.\.$/))) {
+        return `Descargando BIOS: ${m[1]}...`;
+      }
       if ((m = msg.match(/^Downloading (.+) from Libretro\.\.\.$/))) {
         return `Descargando ${m[1]} desde Libretro...`;
       }

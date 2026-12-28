@@ -28,6 +28,7 @@ const {
   writeLibraryCache,
 } = require('./lib/romm');
 const { downloadRom, getDownloadProgress } = require('./lib/download');
+const { syncFirmware } = require('./lib/firmware');
 const { getCore, CORE_MAP } = require('./lib/cores');
 const { launchRetroArch } = require('./lib/launch');
 const {
@@ -363,6 +364,19 @@ async function handlePlay(romId) {
 
     setStatus('busy', `Downloading ${rom.name}...`, romId);
     const localPath = await downloadRom(rom);
+    if (activeSessionId !== mySession) return;
+
+    await syncFirmware(rom.platform_id, {
+      log: (msg) => logLine(msg),
+      onProgress: ({ current, total, fileName }) => {
+        if (activeSessionId !== mySession) return;
+        const label =
+          total > 1
+            ? `Downloading BIOS (${current}/${total}): ${fileName}...`
+            : `Downloading BIOS: ${fileName}...`;
+        setStatus('busy', label, romId);
+      },
+    });
     if (activeSessionId !== mySession) return;
 
     setStatus('busy', `Checking cloud saves for ${rom.name}...`, romId);
